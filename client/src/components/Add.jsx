@@ -11,7 +11,8 @@ function Add() {
   const [hostelData, setHostelData] = useState({
     hostelName: '',
     roomsAvail: '',
-    roomType: '',
+    roomCapacity: 'Single',
+    airConditioning: 'AC',
     price: '',
     imgUrl: ''
   });
@@ -43,7 +44,7 @@ function Add() {
       hostelName: hostelData.hostelName,
       roomsAvail: parseInt(hostelData.roomsAvail),
       price: parseInt(hostelData.price),
-      roomType: hostelData.roomType,
+      roomType: `${hostelData.roomCapacity} ${hostelData.airConditioning}`,
       imgUrl: hostelData.imgUrl.trim() || undefined
     };
 
@@ -104,16 +105,33 @@ function Add() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="roomType"><FaBed /> Room Type Description</label>
-            <input
-              type="text"
-              name="roomType"
-              id="roomType"
-              value={hostelData.roomType}
+            <label htmlFor="roomCapacity"><FaBed /> Room Occupancy</label>
+            <select
+              name="roomCapacity"
+              id="roomCapacity"
+              value={hostelData.roomCapacity}
               onChange={handleInput}
-              placeholder="e.g. Single AC, Double Non-AC"
               required
-            />
+            >
+              <option value="Single">Single</option>
+              <option value="Double">Double</option>
+              <option value="Suite">Suite</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="airConditioning"><FaBed /> Air Conditioning</label>
+            <select
+              name="airConditioning"
+              id="airConditioning"
+              value={hostelData.airConditioning}
+              onChange={handleInput}
+              required
+            >
+              <option value="AC">AC</option>
+              <option value="Non-AC">Non-AC</option>
+              <option value="AC & Non-AC">AC &amp; Non-AC</option>
+            </select>
           </div>
 
           <div className="form-group">

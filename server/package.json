@@ -4,7 +4,8 @@
   "description": "Hostify backend server — Express + MongoDB + Gemini AI",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "node --test"
   },
   "author": "Kritika Walia",
   "license": "ISC",

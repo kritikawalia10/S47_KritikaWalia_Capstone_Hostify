@@ -26,7 +26,7 @@ Hostify is a modern, AI-powered accommodation discovery and booking platform bui
 ### 👤 Guest Dashboard
 - Browse all available PG/hostel listings in a responsive card grid
 - Real-time **search & filter** by name and room type
-- One-click **Book Now** with status tracking (Pending → Confirmed)
+- Booking requests collect a contact phone, preferred move-in date, stay duration, occupants, and an optional note; hosts review requests before confirming or rejecting
 - Sidebar showing **My Bookings** with live status badges
 - Floating **Gemini AI Assistant** for natural-language room recommendations
 
@@ -71,21 +71,31 @@ cd S47_KritikaWalia_Capstone_Hostify
 ```
 
 ### 2. Configure Environment Variables
-In the root `.env` file, fill in your values:
+Create `server/.env` for the backend:
 ```env
 URL=your_mongodb_atlas_connection_string
 PORT=8080
 JWT_SECRET=your_secret_key
-GEMINI_API_KEY=your_google_gemini_api_key  # Optional — AI works with fallback without this
+GEMINI_API_KEY=your_google_gemini_api_key
+CORS_ORIGINS=http://localhost:5173,https://s47-kritika-walia-capstone-hostify.vercel.app
+# Optional: set only if Node's default DNS resolver cannot resolve Atlas SRV records.
+# MONGODB_DNS_SERVERS=1.1.1.1,1.0.0.1
+# Uncomment only when the backend is behind one trusted reverse proxy.
+# TRUST_PROXY=1
+# Optional for local demos only; this uses volatile, process-local data.
+DATABASE_FALLBACK=memory
 ```
 
 ### 3. Install & Start Backend
 ```bash
+cd server
 npm install
+npm test
 npm start
 ```
 
 ### 4. Install & Start Frontend
+From the repository root in a second terminal:
 ```bash
 cd client
 npm install
@@ -98,7 +108,7 @@ Visit **http://localhost:5173** in your browser.
 
 ## 🧪 Default Test Credentials (Local Fallback)
 
-When MongoDB is unavailable, the server automatically switches to an in-memory database with these seeded accounts:
+When MongoDB is unavailable and `DATABASE_FALLBACK=memory` is set, the server starts with an in-memory demo database. This data is lost when the process stops and must not be used as production storage. The seeded accounts are:
 
 | Role | Email | Password |
 |---|---|---|

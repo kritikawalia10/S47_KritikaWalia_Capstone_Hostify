@@ -12,7 +12,8 @@ function Edit() {
   const [hostelData, setHostelData] = useState({
     hostelName: '',
     roomsAvail: '',
-    roomType: '',
+    roomCapacity: 'Single',
+    airConditioning: 'AC',
     price: '',
     imgUrl: ''
   });
@@ -38,10 +39,22 @@ function Edit() {
       try {
         const response = await axios.get(`${import.meta.env.VITE_API_URL}/api/hostels/${id}`);
         const data = response.data;
+        const roomType = data.roomType || '';
+        const roomCapacity = /\bDouble\b/i.test(roomType)
+          ? 'Double'
+          : /\bSuite\b/i.test(roomType)
+            ? 'Suite'
+            : 'Single';
+        const airConditioning = /AC\s*&\s*Non-AC/i.test(roomType)
+          ? 'AC & Non-AC'
+          : /Non-AC/i.test(roomType)
+            ? 'Non-AC'
+            : 'AC';
         setHostelData({
           hostelName: data.hostelName || '',
           roomsAvail: data.roomsAvail || '',
-          roomType: data.roomType || '',
+          roomCapacity,
+          airConditioning,
           price: data.price || '',
           imgUrl: data.imgUrl || ''
         });
@@ -68,7 +81,7 @@ function Edit() {
       hostelName: hostelData.hostelName,
       roomsAvail: parseInt(hostelData.roomsAvail),
       price: parseInt(hostelData.price),
-      roomType: hostelData.roomType,
+      roomType: `${hostelData.roomCapacity} ${hostelData.airConditioning}`,
       imgUrl: hostelData.imgUrl.trim()
     };
 
@@ -131,15 +144,33 @@ function Edit() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="roomType"><FaBed /> Room Type Description</label>
-            <input
-              type="text"
-              name="roomType"
-              id="roomType"
-              value={hostelData.roomType}
+            <label htmlFor="roomCapacity"><FaBed /> Room Occupancy</label>
+            <select
+              name="roomCapacity"
+              id="roomCapacity"
+              value={hostelData.roomCapacity}
               onChange={handleInput}
               required
-            />
+            >
+              <option value="Single">Single</option>
+              <option value="Double">Double</option>
+              <option value="Suite">Suite</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="airConditioning"><FaBed /> Air Conditioning</label>
+            <select
+              name="airConditioning"
+              id="airConditioning"
+              value={hostelData.airConditioning}
+              onChange={handleInput}
+              required
+            >
+              <option value="AC">AC</option>
+              <option value="Non-AC">Non-AC</option>
+              <option value="AC & Non-AC">AC &amp; Non-AC</option>
+            </select>
           </div>
 
           <div className="form-group">

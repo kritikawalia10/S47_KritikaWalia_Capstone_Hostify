@@ -8,6 +8,10 @@ import {
   FaCheck, FaTimesCircle, FaCheckCircle, FaStore 
 } from 'react-icons/fa';
 
+const formatBookingDate = value => value
+  ? new Date(value).toLocaleDateString(undefined, { timeZone: 'UTC' })
+  : 'N/A';
+
 function MainPage() {
   const { user, loading: authLoading } = useContext(AuthContext);
   const navigate = useNavigate();
@@ -27,6 +31,16 @@ function MainPage() {
 
   // User Specific State
   const [myBookings, setMyBookings] = useState([]);
+  const [selectedHostel, setSelectedHostel] = useState(null);
+  const [bookingError, setBookingError] = useState('');
+  const [bookingForm, setBookingForm] = useState({
+    phone: '',
+    moveInDate: '',
+    durationMonths: '1',
+    occupants: '1',
+    message: '',
+    requestAcknowledged: false
+  });
 
   // AI Chat Widget State
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -105,23 +119,66 @@ function MainPage() {
     setFilteredHostels(filtered);
   };
 
-  // Book a Hostel (User Action)
-  const handleBookNow = async (hostelId) => {
-    if (!user) return;
+  const handleBookNow = (hostel) => {
+    setSelectedHostel(hostel);
+    setBookingError('');
+    setBookingForm({
+      phone: '',
+      moveInDate: '',
+      durationMonths: '1',
+      occupants: '1',
+      message: '',
+      requestAcknowledged: false
+    });
+  };
+
+  const handleBookingInput = (event) => {
+    const { name, value, type, checked } = event.target;
+    setBookingForm(previous => ({
+      ...previous,
+      [name]: type === 'checkbox' ? checked : value
+    }));
+  };
+
+  const handleSubmitBookingRequest = async (event) => {
+    event.preventDefault();
+    if (!user || !selectedHostel) return;
     setActionLoading(true);
+    setBookingError('');
     try {
       const headers = { Authorization: `Bearer ${user.token}` };
-      const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/bookings`, { hostelId }, { headers });
-      showBanner(res.data.message || 'Booking requested successfully!', true);
-      // Refresh list to update bookings and rooms available
-      fetchData();
+      await axios.post(`${import.meta.env.VITE_API_URL}/api/bookings`, {
+        hostelId: selectedHostel._id,
+        phone: bookingForm.phone,
+        moveInDate: bookingForm.moveInDate,
+        durationMonths: Number(bookingForm.durationMonths),
+        occupants: Number(bookingForm.occupants),
+        message: bookingForm.message,
+        requestAcknowledged: bookingForm.requestAcknowledged
+      }, { headers });
+      setSelectedHostel(null);
+      showBanner('Request submitted successfully. Waiting for the host response.', true);
+      await fetchData();
     } catch (err) {
       console.error(err);
-      showBanner(err.response?.data?.message || 'Failed to request booking.', false);
+      if (err.response?.status === 401) {
+        setBookingError('Your login session is invalid or expired. Please log out and sign in again with your Hostify email and password before submitting a request.');
+      } else {
+        setBookingError(err.response?.data?.message || 'Failed to request booking.');
+      }
     } finally {
       setActionLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!selectedHostel) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape' && !actionLoading) setSelectedHostel(null);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [selectedHostel, actionLoading]);
 
   // Delete a Hostel (Host Action)
   const handleDeleteHostel = async (id) => {
@@ -288,6 +345,11 @@ function MainPage() {
                         <th>Hostel Name</th>
                         <th>Guest Name</th>
                         <th>Guest Email</th>
+                        <th>Contact Phone</th>
+                        <th>Move-in</th>
+                        <th>Duration</th>
+                        <th>Occupants</th>
+                        <th>Guest Note</th>
                         <th>Date Requested</th>
                         <th>Status</th>
                         <th>Actions</th>
@@ -299,6 +361,11 @@ function MainPage() {
                           <td><strong>{booking.hostelId?.hostelName || 'Unknown Hostel'}</strong></td>
                           <td>{booking.userId?.name || 'Anonymous'}</td>
                           <td>{booking.userId?.email || 'N/A'}</td>
+                          <td>{booking.guestPhone || 'N/A'}</td>
+                          <td>{formatBookingDate(booking.moveInDate)}</td>
+                          <td>{booking.durationMonths ? `${booking.durationMonths} month${booking.durationMonths === 1 ? '' : 's'}` : 'N/A'}</td>
+                          <td>{booking.occupants || 'N/A'}</td>
+                          <td>{booking.message || '—'}</td>
                           <td>{new Date(booking.createdAt).toLocaleDateString()}</td>
                           <td>
                             <span className={`status-badge ${booking.status.toLowerCase()}`}>
@@ -379,7 +446,7 @@ function MainPage() {
                           <div className="card-actions full-width">
                             <button 
                               className={`btn-book ${hasBooked ? 'booked' : ''}`}
-                              onClick={() => handleBookNow(item._id)}
+                              onClick={() => handleBookNow(item)}
                               disabled={actionLoading || item.roomsAvail <= 0 || hasBooked}
                             >
                               <FaBookmark /> {hasBooked ? 'Requested' : item.roomsAvail <= 0 ? 'Sold Out' : 'Book Now'}
@@ -405,6 +472,12 @@ function MainPage() {
                           <div>
                             <h4>{b.hostelId?.hostelName || 'Hostel Listing'}</h4>
                             <p className="booking-date">Requested on {new Date(b.createdAt).toLocaleDateString()}</p>
+                            {b.guestPhone && <p className="booking-date">Contact: {b.guestPhone}</p>}
+                            {b.moveInDate && (
+                              <p className="booking-date">
+                                Move-in: {formatBookingDate(b.moveInDate)} · {b.durationMonths} month{b.durationMonths === 1 ? '' : 's'} · {b.occupants} occupant{b.occupants === 1 ? '' : 's'}
+                              </p>
+                            )}
                           </div>
                           <span className={`status-badge-mini ${b.status.toLowerCase()}`}>
                             {b.status}
@@ -417,6 +490,148 @@ function MainPage() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {selectedHostel && (
+        <div
+          className="booking-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !actionLoading) setSelectedHostel(null);
+          }}
+        >
+          <section
+            className="booking-request-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="booking-request-title"
+          >
+            <div className="booking-modal-header">
+              <div>
+                <h2 id="booking-request-title">Request this stay</h2>
+                <p>{selectedHostel.hostelName} · {selectedHostel.roomType}</p>
+              </div>
+              <button
+                type="button"
+                className="btn-chat-close"
+                aria-label="Close booking request"
+                onClick={() => setSelectedHostel(null)}
+                disabled={actionLoading}
+              >
+                <FaTimes />
+              </button>
+            </div>
+
+            {bookingError && <p className="errmsg">{bookingError}</p>}
+            <p className="booking-account-name">
+              Requesting as <strong>{user.name || 'your Hostify account'}</strong>. Your move-in date and duration are preferences; the host will review availability before confirming.
+            </p>
+
+            <form onSubmit={handleSubmitBookingRequest} className="auth-form">
+              <div className="form-group">
+                <label htmlFor="booking-phone">Contact phone</label>
+                <input
+                  type="tel"
+                  id="booking-phone"
+                  name="phone"
+                  value={bookingForm.phone}
+                  onChange={handleBookingInput}
+                  pattern="[+]?[1-9][0-9]{7,14}"
+                  title="Enter 8 to 15 digits, optionally starting with +"
+                  placeholder="e.g. +919876543210"
+                  autoComplete="tel"
+                  required
+                />
+                <small className="booking-field-hint">The host can contact you here. This number is not OTP-verified.</small>
+              </div>
+
+              <div className="booking-form-grid">
+                <div className="form-group">
+                  <label htmlFor="booking-move-in">Preferred move-in date</label>
+                  <input
+                    type="date"
+                    id="booking-move-in"
+                    name="moveInDate"
+                    min={new Date().toISOString().slice(0, 10)}
+                    value={bookingForm.moveInDate}
+                    onChange={handleBookingInput}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="booking-duration">Expected stay (months)</label>
+                  <input
+                    type="number"
+                    id="booking-duration"
+                    name="durationMonths"
+                    min="1"
+                    max="24"
+                    value={bookingForm.durationMonths}
+                    onChange={handleBookingInput}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="booking-occupants">Number of occupants</label>
+                  <input
+                    type="number"
+                    id="booking-occupants"
+                    name="occupants"
+                    min="1"
+                    max={/\bSingle\b/i.test(selectedHostel.roomType) ? 1 : /\bDouble\b/i.test(selectedHostel.roomType) ? 2 : 10}
+                    value={bookingForm.occupants}
+                    onChange={handleBookingInput}
+                    required
+                  />
+                  <small className="booking-field-hint">
+                    {/\bSingle\b/i.test(selectedHostel.roomType)
+                      ? 'Single rooms allow one occupant.'
+                      : /\bDouble\b/i.test(selectedHostel.roomType)
+                        ? 'Double rooms allow up to two occupants.'
+                        : 'The host will confirm Suite capacity.'}
+                  </small>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="booking-message">Message to host (optional)</label>
+                <textarea
+                  id="booking-message"
+                  name="message"
+                  rows="3"
+                  maxLength="500"
+                  value={bookingForm.message}
+                  onChange={handleBookingInput}
+                  placeholder="Share any useful details about your request."
+                />
+              </div>
+
+              <label className="booking-acknowledgement">
+                <input
+                  type="checkbox"
+                  name="requestAcknowledged"
+                  checked={bookingForm.requestAcknowledged}
+                  onChange={handleBookingInput}
+                  required
+                />
+                <span>I understand this is a request and my stay is not confirmed until the host accepts it.</span>
+              </label>
+
+              <div className="booking-modal-actions">
+                <button
+                  type="button"
+                  className="btn-back"
+                  onClick={() => setSelectedHostel(null)}
+                  disabled={actionLoading}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn-auth-submit" disabled={actionLoading}>
+                  {actionLoading ? 'Sending request...' : 'Send booking request'}
+                </button>
+              </div>
+            </form>
+          </section>
         </div>
       )}
 
